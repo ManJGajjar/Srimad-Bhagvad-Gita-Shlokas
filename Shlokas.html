@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Bhagavad Gita Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chosen Palette: Earthy Harmony (Beige, Deep Brown, Saffron) -->
+    <!-- Application Structure Plan: A single-page app with four main interactive sections: 1. Home (Verse of the Day for engagement), 2. Chapter Explorer (Master-detail view for structured reading), 3. Thematic Insights (Non-linear exploration of core concepts), and 4. Search (For targeted discovery). This structure transforms a linear text into an explorable knowledge base, prioritizing user-driven discovery over simple reading. -->
+    <!-- Visualization & Content Choices: The source is textual, so no charts are used. The primary 'visualization' is the structured presentation of text. Key Info: Shlokas. Goal: Inform/Organize/Relate. Method: Interactive cards, master-detail layout, and thematic groupings. Interaction: Clicking, searching, and filtering to dynamically display content. Justification: This approach makes the dense philosophical text accessible and engaging for both new and experienced readers. Library: Vanilla JS for all interactions. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Tiro+Devanagari+Sanskrit&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F5F5DC; /* Beige */
+            color: #5D4037; /* Deep Brown */
+        }
+        .sanskrit-font {
+            font-family: 'Tiro Devanagari Sanskrit', serif;
+            font-size: 1.5rem;
+            line-height: 2.5rem;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #FF9933; /* Saffron */
+            border-bottom-color: #FF9933;
+        }
+        .card {
+            background-color: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .btn-primary {
+            background-color: #5D4037;
+            color: #F5F5DC;
+            transition: background-color 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #795548;
+        }
+        .btn-secondary {
+            background-color: #FF9933;
+            color: #5D4037;
+            transition: background-color 0.3s ease;
+        }
+        .btn-secondary:hover {
+            background-color: #FFA726;
+        }
+        .chapter-verse-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        .chapter-verse-list::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 10px;
+        }
+        .chapter-verse-list::-webkit-scrollbar-thumb {
+            background: #5D4037;
+            border-radius: 10px;
+        }
+        .chapter-verse-list::-webkit-scrollbar-thumb:hover {
+            background: #795548;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-beige-100/80 backdrop-blur-lg sticky top-0 z-50 shadow-sm">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-2xl font-bold text-[#5D4037]">
+                <span>🕉️</span> Dharma Explorer
+            </div>
+            <div class="hidden md:flex items-center space-x-8">
+                <a href="#home" class="nav-link active" data-section="home">Home</a>
+                <a href="#explorer" class="nav-link" data-section="explorer">Chapter Explorer</a>
+                <a href="#themes" class="nav-link" data-section="themes">Thematic Insights</a>
+                <a href="#daily-shlokas" class="nav-link" data-section="daily-shlokas">Daily Shlokas</a>
+            </div>
+            <div class="w-full md:w-auto max-w-xs">
+                 <div class="relative">
+                    <input type="text" id="searchInput" placeholder="Search wisdom..." class="w-full bg-white/70 border border-brown-200 rounded-full py-2 px-4 text-[#5D4037] placeholder-brown-400 focus:outline-none focus:ring-2 focus:ring-[#FF9933]">
+                    <div id="searchResults" class="absolute mt-1 w-full bg-white rounded-lg shadow-lg z-10 hidden max-h-80 overflow-y-auto"></div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-6 py-8">
+        <section id="home" class="text-center min-h-[70vh] flex flex-col justify-center items-center">
+            <h1 class="text-4xl md:text-6xl font-bold mb-4">The Wisdom of the Bhagavad Gita</h1>
+            <p class="text-lg md:text-xl max-w-3xl mx-auto mb-8">An interactive journey into the timeless teachings of duty, knowledge, and devotion. Explore the verses, discover profound insights, and find guidance for your life's path.</p>
+            <div id="verseOfTheDay" class="card w-full max-w-3xl p-8 rounded-xl shadow-lg text-left">
+            </div>
+            <button id="newVerseBtn" class="btn-primary font-bold py-3 px-8 rounded-full mt-8 shadow-md">Show New Verse</button>
+        </section>
+
+        <section id="explorer" class="hidden min-h-screen">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold">Chapter Explorer</h2>
+                <p class="text-lg max-w-2xl mx-auto mt-2">Select a chapter and verse to delve into the sacred text. The teachings unfold as you navigate through the divine dialogue between Arjuna and Krishna.</p>
+            </div>
+            <div class="flex flex-col md:flex-row gap-8">
+                <div class="w-full md:w-1/3">
+                    <div id="chapterList" class="card p-4 rounded-lg shadow-md h-[70vh] overflow-y-auto chapter-verse-list">
+                    </div>
+                </div>
+                <div class="w-full md:w-2/3">
+                    <div id="verseDisplay" class="card p-8 rounded-lg shadow-md min-h-[70vh] flex flex-col justify-center">
+                        <p class="text-center text-xl">Select a verse from the left to display its wisdom here.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="themes" class="hidden min-h-screen">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold">Thematic Insights</h2>
+                <p class="text-lg max-w-2xl mx-auto mt-2">Explore the core philosophies of the Gita organized by universal themes. This path allows you to understand the interconnectedness of its teachings on action, knowledge, and devotion.</p>
+            </div>
+            <div id="themeGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            </div>
+            <div id="themeVerseDisplay" class="mt-8 hidden"></div>
+        </section>
+        
+        <section id="daily-shlokas" class="hidden min-h-screen">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold">Daily Shlokas</h2>
+                <p class="text-lg max-w-2xl mx-auto mt-2">Here is a new inspiring verse each time you visit this section, providing daily wisdom for reflection.</p>
+            </div>
+            <div id="dailyShlokasContent" class="card w-full max-w-3xl mx-auto p-8 rounded-xl shadow-lg text-left">
+                <p class="text-center text-xl">Loading today's verse...</p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="text-center py-8 mt-16 border-t border-brown-200">
+        <p>&copy; 2025 Dharma Explorer. An interactive exploration of ancient wisdom.</p>
+    </footer>
+
+    <script>
+        const gitaData = [
+            { chapter: 1, verse: 1, speaker: "Dhritarashtra", sanskrit: "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः ।<br>मामकाः पाण्डवाश्चैव किमकुर्वत सञ्जय ॥", transliteration: "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ |<br>māmakāḥ pāṇḍavāścaiva kimakurvata sañjaya ||", translation: "Dhritarashtra said: O Sanjaya, after my sons and the sons of Pandu assembled in the place of pilgrimage at Kurukshetra, desiring to fight, what did they do?", theme: "Context" },
+            { chapter: 1, verse: 20, speaker: "Sanjaya", sanskrit: "अथ व्यवस्थितान्दृष्ट्वा धार्तराष्ट्रान्कपिध्वजः ।<br>प्रवृत्ते शस्त्रसम्पाते धनुरुद्यम्य पाण्डवः ॥", transliteration: "atha vyavasthitāndṛṣṭvā dhārtarāṣṭrānkapidhvajaḥ |<br>pravṛtte śastrasampāte dhanurudyamya pāṇḍavaḥ ||", translation: "At that time Arjuna, the son of Pandu, seated in the chariot bearing the flag of Hanuman, took up his bow and prepared to shoot his arrows, looking at the sons of Dhritarashtra.", theme: "Conflict" },
+            { chapter: 1, verse: 28, speaker: "Arjuna", sanskrit: "दृष्ट्वेमं स्वजनं कृष्ण युयुत्सुं समुपस्थितम् ।<br>सीदन्ति मम गात्राणि मुखं च परिशुष्यति ॥", transliteration: "dṛṣṭvemaṁ svajanaṁ kṛṣṇa yuyutsuṁ samupasthitam |<br>sīdanti mama gātrāṇi mukhaṁ ca pariśuṣyati ||", translation: "Arjuna said: My dear Krishna, seeing my friends and relatives present before me in such a fighting spirit, I feel the limbs of my body quivering and my mouth drying up.", theme: "Despair" },
+            { chapter: 2, verse: 7, speaker: "Arjuna", sanskrit: "कार्पण्यदोषोपहतस्वभावः<br>पृच्छामि त्वां धर्मसम्मूढचेताः ।<br>यच्छ्रेयः स्यान्निश्चितं ब्रूहि तन्मे<br>शिष्यस्तेऽहं शाधि मां त्वां प्रपन्नम् ॥", transliteration: "kārpaṇyadoṣopahatasvabhāvaḥ pṛcchāmi tvāṁ dharmasammūḍhacetāḥ |<br>yacchreyaḥ syānniścitaṁ brūhi tanme śiṣyaste'haṁ śādhi māṁ tvāṁ prapannam ||", translation: "Now I am confused about my duty and have lost all composure because of miserly weakness. In this condition I am asking You to tell me for certain what is best for me. Now I am Your disciple, and a soul surrendered unto You. Please instruct me.", theme: "Surrender" },
+            { chapter: 2, verse: 11, speaker: "Lord Krishna", sanskrit: "अशोच्यानन्वशोचस्त्वं प्रज्ञावादांश्च भाषसे ।<br>गतासूनगतासूंश्च नानुशोचन्ति पण्डिताः ॥", transliteration: "aśocyānanvaśocastvaṁ prajñāvādāṁśca bhāṣase |<br>gatāsūnagatāsūṁśca nānuśocanti paṇḍitāḥ ||", translation: "The Supreme Personality of Godhead said: While speaking learned words, you are mourning for what is not worthy of grief. Those who are wise lament neither for the living nor for the dead.", theme: "The Nature of the Self" },
+            { chapter: 2, verse: 13, speaker: "Lord Krishna", sanskrit: "देहिनोऽस्मिन्यथा देहे कौमारं यौवनं जरा ।<br>तथा देहान्तरप्राप्तिर्धीरस्तत्र न मुह्यति ॥", transliteration: "dehino'sminyathā dehe kaumāraṁ yauvanaṁ jarā |<br>tathā dehāntaraprāptirdhīrastatra na muhyati ||", translation: "As the embodied soul continuously passes, in this body, from boyhood to youth to old age, the soul similarly passes into another body at death. A sober person is not bewildered by such a change.", theme: "The Nature of the Self" },
+            { chapter: 2, verse: 22, speaker: "Lord Krishna", sanskrit: "वासांसि जीर्णानि यथा विहाय<br>नवानि गृह्णाति नरोऽपराणि ।<br>तथा शरीराणि विहाय जीर्णा<br>न्यन्यानि संयाति नवानि देही ॥", transliteration: "vāsāṁsi jīrṇāni yathā vihāya navāni gṛhṇāti naro'parāṇi |<br>tathā śarīrāṇi vihāya jīrṇānyanyāni saṁyāti navāni dehī ||", translation: "As a person puts on new garments, giving up old ones, the soul similarly accepts new material bodies, giving up the old and useless ones.", theme: "The Nature of the Self" },
+            { chapter: 2, verse: 27, speaker: "Lord Krishna", sanskrit: "जातस्य हि ध्रुवो मृत्युर्ध्रुवं जन्म मृतस्य च ।<br>तस्मादपरिहार्येऽर्थे न त्वं शोचितुमर्हसि ॥", transliteration: "jātasya hi dhruvo mṛtyurdhruvaṁ janma mṛtasya ca |<br>tasmādaparihārye'rthe na tvaṁ śocitumarhasi ||", translation: "One who has taken his birth is sure to die, and after death one is sure to take birth again. Therefore, in the unavoidable discharge of your duty, you should not lament.", theme: "Duty (Karma Yoga)" },
+            { chapter: 2, verse: 31, speaker: "Lord Krishna", sanskrit: "स्वधर्ममपि चावेक्ष्य न विकम्पितुमर्हसि ।<br>धर्म्याद्धि युद्धाच्छ्रेयोऽन्यत्क्षत्रियस्य न विद्यते ॥", transliteration: "svadharmamapi cāvekṣya na vikampitumarhasi |<br>dharmyāddhi yuddhācchreyo'nyatkṣatriyasya na vidyate ||", translation: "Considering your specific duty as a kshatriya, you should know that there is no better engagement for you than fighting on religious principles; and so there is no need for hesitation.", theme: "Duty (Karma Yoga)" },
+            { chapter: 2, verse: 47, speaker: "Lord Krishna", sanskrit: "कर्मण्येवाधिकारस्ते मा फलेषु कदाचन ।<br>मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि ॥", transliteration: "karmaṇyevādhikāraste mā phaleṣu kadācana |<br>mā karmaphalaheturbhūrmā te saṅgo'stvakarmaṇi ||", translation: "You have a right to perform your prescribed duty, but you are not entitled to the fruits of action. Never consider yourself the cause of the results of your activities, and never be attached to not doing your duty.", theme: "Duty (Karma Yoga)" },
+            { chapter: 2, verse: 48, speaker: "Lord Krishna", sanskrit: "योगस्थः कुरु कर्माणि सङ्गं त्यक्त्वा धनञ्जय ।<br>सिद्ध्यसिद्ध्योः समो भूत्वा समत्वं योग उच्यते ॥", transliteration: "yogasthaḥ kuru karmāṇi saṅgaṁ tyaktvā dhanañjaya |<br>siddhyasiddhyoḥ samo bhūtvā samatvaṁ yoga ucyate ||", translation: "Perform your duty equipoised, O Arjuna, abandoning all attachment to success or failure. Such equanimity is called yoga.", theme: "Duty (Karma Yoga)" },
+            { chapter: 3, verse: 5, speaker: "Lord Krishna", sanskrit: "न हि कश्चित्क्षणमपि जातु तिष्ठत्यकर्मकृत् ।<br>कार्यते ह्यवशः कर्म सर्वः प्रकृतिजैर्गुणैः ॥", transliteration: "na hi kaścitkṣaṇamapi jātu tiṣṭhatyakarmakṛt |<br>kāryate hyavaśaḥ karma sarvaḥ prakṛtijairguṇaiḥ ||", translation: "Everyone is forced to act helplessly according to the qualities he has acquired from the modes of material nature; therefore no one can refrain from doing something, not even for a moment.", theme: "Action and Inaction" },
+            { chapter: 3, verse: 27, speaker: "Lord Krishna", sanskrit: "प्रकृतेः क्रियमाणानि गुणैः कर्माणि सर्वशः ।<br>अहङ्कारविमूढात्मा कर्ताहमिति मन्यते ॥", transliteration: "prakṛteḥ kriyamāṇāni guṇaiḥ karmāṇi sarvaśaḥ |<br>ahaṅkāravimūḍhātmā kartāhamiti manyate ||", translation: "The spirit soul bewildered by the influence of false ego thinks himself the doer of activities that are in actuality carried out by the three modes of material nature.", theme: "The Nature of the Self" },
+            { chapter: 3, verse: 35, speaker: "Lord Krishna", sanskrit: "श्रेयान्स्वधर्मो विगुणः परधर्मात्स्वनुष्ठितात् ।<br>स्वधर्मे निधनं श्रेयः परधर्मो भयावहः ॥", transliteration: "śreyānsvadharmo viguṇaḥ paradharmātsvanuṣṭhitāt |<br>svadharme nidhanaṁ śreyaḥ paradharmo bhayāvahaḥ ||", translation: "It is far better to discharge one’s prescribed duties, even though faultily, than another’s duties perfectly. Destruction in the course of performing one’s own duty is better than engaging in another’s duties, for to follow another’s path is dangerous.", theme: "Duty (Karma Yoga)" },
+            { chapter: 4, verse: 7, speaker: "Lord Krishna", sanskrit: "यदा यदा हि धर्मस्य ग्लानिर्भवति भारत ।<br>अभ्युत्थानमधर्मस्य तदात्मानं सृजाम्यहम् ॥", transliteration: "yadā yadā hi dharmasya glānirbhavati bhārata |<br>abhyutthānamadharmasya tadātmānaṁ sṛjāmyaham ||", translation: "Whenever and wherever there is a decline in religious practice, O descendant of Bharata, and a predominant rise of irreligion—at that time I descend Myself.", theme: "Divine Intervention" },
+            { chapter: 4, verse: 8, speaker: "Lord Krishna", sanskrit: "परित्राणाय साधूनां विनाशाय च दुष्कृताम् ।<br>धर्मसंस्थापनार्थाय सम्भवामि युगे युगे ॥", transliteration: "paritrāṇāya sādhūnāṁ vināśāya ca duṣkṛtām |<br>dharmasaṁsthāpanārthāya sambhavāmi yuge yuge ||", translation: "To deliver the pious and to annihilate the miscreants, as well as to reestablish the principles of religion, I Myself appear, millennium after millennium.", theme: "Divine Intervention" },
+            { chapter: 5, verse: 18, speaker: "Lord Krishna", sanskrit: "विद्याविनयसम्पन्ने ब्राह्मणे गवि हस्तिनि ।<br>शुनि चैव श्वपाके च पण्डिताः समदर्शिनः ॥", transliteration: "vidyāvinayasampanne brāhmaṇe gavi hastini |<br>śuni caiva śvapāke ca paṇḍitāḥ samadarśinaḥ ||", translation: "The humble sages, by virtue of true knowledge, see with equal vision a learned and gentle brahmana, a cow, an elephant, a dog and a dog-eater [outcaste].", theme: "Knowledge (Jnana Yoga)" },
+            { chapter: 6, verse: 5, speaker: "Lord Krishna", sanskrit: "उद्धरेदात्मनात्मानं नात्मानमवसादयेत् ।<br>आत्मैव ह्यात्मनो बन्धुरात्मैव रिपुरात्मनः ॥", transliteration: "uddharedātmanātmānaṁ nātmānamavasādayet |<br>ātmaiva hyātmano bandhurātmaiva ripurātmanaḥ ||", translation: "One must deliver himself with the help of his mind, and not degrade himself. The mind is the friend of the conditioned soul, and his enemy as well.", theme: "Mind Control" },
+            { chapter: 7, verse: 7, speaker: "Lord Krishna", sanskrit: "मत्तः परतरं नान्यत्किञ्चिदस्ति धनञ्जय ।<br>मयि सर्वमिदं प्रोतं सूत्रे मणिगणा इव ॥", transliteration: "mattaḥ parataraṁ nānyatkiñcidasti dhanañjaya |<br>mayi sarvamidaṁ protaṁ sūtre maṇigaṇā iva ||", translation: "O conqueror of wealth, there is no truth superior to Me. Everything rests upon Me, as pearls are strung on a thread.", theme: "Devotion (Bhakti Yoga)" },
+            { chapter: 9, verse: 27, speaker: "Lord Krishna", sanskrit: "यत्करोषि यदश्नासि यज्जुहोषि ददासि यत् ।<br>यत्तपस्यसि कौन्तेय तत्कुरुष्व मदर्पणम् ॥", transliteration: "yatkaroṣi yadaśnāsi yajjuhosi dadāsi yat |<br>yattapasyasi kaunteya tatkuruṣva madarpaṇam ||", translation: "Whatever you do, whatever you eat, whatever you offer or give away, and whatever austerities you perform—do that, O son of Kunti, as an offering to Me.", theme: "Devotion (Bhakti Yoga)" },
+            { chapter: 18, verse: 66, speaker: "Lord Krishna", sanskrit: "सर्वधर्मान्परित्यज्य मामेकं शरणं व्रज ।<br>अहं त्वा सर्वपापेभ्यो मोक्षयिष्यामि मा शुचः ॥", transliteration: "sarvadharmānparityajya māmekaṁ śaraṇaṁ vraja |<br>ahaṁ tvā sarvapāpebhyo mokṣayiṣyāmi mā śucaḥ ||", translation: "Abandon all varieties of religion and just surrender unto Me. I shall deliver you from all sinful reactions. Do not fear.", theme: "Surrender" }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sections = {
+                home: document.getElementById('home'),
+                explorer: document.getElementById('explorer'),
+                themes: document.getElementById('themes'),
+                dailyShlokas: document.getElementById('daily-shlokas')
+            };
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const verseOfTheDayContainer = document.getElementById('verseOfTheDay');
+            const newVerseBtn = document.getElementById('newVerseBtn');
+            const chapterListContainer = document.getElementById('chapterList');
+            const verseDisplayContainer = document.getElementById('verseDisplay');
+            const themeGridContainer = document.getElementById('themeGrid');
+            const themeVerseDisplayContainer = document.getElementById('themeVerseDisplay');
+            const searchInput = document.getElementById('searchInput');
+            const searchResultsContainer = document.getElementById('searchResults');
+
+            const renderVerse = (verse, container) => {
+                container.innerHTML = `
+                    <div class="mb-4">
+                        <p class="font-semibold text-lg">${verse.speaker} (Chapter ${verse.chapter}, Verse ${verse.verse})</p>
+                    </div>
+                    <div class="sanskrit-font text-[#5D4037] mb-4">${verse.sanskrit}</div>
+                    <p class="italic text-gray-600 mb-4">${verse.transliteration}</p>
+                    <p class="text-lg leading-relaxed">${verse.translation}</p>
+                `;
+            };
+
+            const showVerseOfTheDay = () => {
+                const randomVerse = gitaData[Math.floor(Math.random() * gitaData.length)];
+                renderVerse(randomVerse, verseOfTheDayContainer);
+            };
+
+            const populateChapterList = () => {
+                const chapters = [...new Set(gitaData.map(v => v.chapter))].sort((a, b) => a - b);
+                let html = '';
+                chapters.forEach(chapterNum => {
+                    html += `<div class="mb-2"><button class="font-bold text-lg w-full text-left p-2 rounded hover:bg-white/50" data-chapter="${chapterNum}">Chapter ${chapterNum}</button><div id="verse-list-${chapterNum}" class="hidden pl-4"></div></div>`;
+                });
+                chapterListContainer.innerHTML = html;
+            };
+
+            const populateVersesForChapter = (chapterNum) => {
+                const verseListContainer = document.getElementById(`verse-list-${chapterNum}`);
+                if (verseListContainer.classList.contains('hidden')) {
+                    const verses = gitaData.filter(v => v.chapter == chapterNum).sort((a, b) => a.verse - b.verse);
+                    let html = '';
+                    verses.forEach(verse => {
+                        html += `<a href="#" class="block p-1 rounded hover:bg-white/80" data-chapter="${verse.chapter}" data-verse="${verse.verse}">Verse ${verse.verse}</a>`;
+                    });
+                    verseListContainer.innerHTML = html;
+                    verseListContainer.classList.remove('hidden');
+                } else {
+                    verseListContainer.classList.add('hidden');
+                }
+            };
+
+            const populateThemes = () => {
+                const themes = [...new Set(gitaData.map(v => v.theme))];
+                let html = '';
+                themes.forEach(theme => {
+                    html += `
+                        <div class="card p-6 rounded-lg shadow-md text-center cursor-pointer hover:shadow-xl transition-shadow" data-theme="${theme}">
+                            <h3 class="text-2xl font-bold">${theme}</h3>
+                        </div>
+                    `;
+                });
+                themeGridContainer.innerHTML = html;
+            };
+
+            const showVersesForTheme = (theme) => {
+                const themeVerses = gitaData.filter(v => v.theme === theme);
+                let html = `<div class="card p-8 rounded-lg shadow-md"><h3 class="text-3xl font-bold mb-6 text-center">${theme}</h3>`;
+                themeVerses.forEach(verse => {
+                    html += `
+                        <div class="mb-8 border-b border-brown-200 pb-8">
+                            <div class="mb-2"><p class="font-semibold text-md">${verse.speaker} (Ch. ${verse.chapter}, V. ${verse.verse})</p></div>
+                            <div class="sanskrit-font text-[#5D4037] mb-2">${verse.sanskrit}</div>
+                            <p class="italic text-gray-600 mb-2">${verse.transliteration}</p>
+                            <p class="text-md leading-relaxed">${verse.translation}</p>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+                themeVerseDisplayContainer.innerHTML = html;
+                themeVerseDisplayContainer.classList.remove('hidden');
+                themeVerseDisplayContainer.scrollIntoView({ behavior: 'smooth' });
+            };
+            
+            const renderDailyShlokas = () => {
+                const dailyShlokasContent = document.getElementById('dailyShlokasContent');
+                const randomVerse = gitaData[Math.floor(Math.random() * gitaData.length)];
+                renderVerse(randomVerse, dailyShlokasContent);
+            }
+
+            const handleSearch = (query) => {
+                if (query.length < 3) {
+                    searchResultsContainer.classList.add('hidden');
+                    return;
+                }
+                const results = gitaData.filter(v => v.translation.toLowerCase().includes(query.toLowerCase()));
+                if (results.length > 0) {
+                    let html = '';
+                    results.slice(0, 10).forEach(verse => {
+                        html += `<a href="#" class="block p-3 hover:bg-gray-100 border-b" data-chapter="${verse.chapter}" data-verse="${verse.verse}">
+                            <p class="font-bold">Ch ${verse.chapter}, V ${verse.verse}</p>
+                            <p class="text-sm text-gray-600">${verse.translation.substring(0, 80)}...</p>
+                        </a>`;
+                    });
+                    searchResultsContainer.innerHTML = html;
+                    searchResultsContainer.classList.remove('hidden');
+                } else {
+                    searchResultsContainer.classList.add('hidden');
+                }
+            };
+
+            const switchSection = (sectionId) => {
+                Object.values(sections).forEach(section => section.classList.add('hidden'));
+                sections[sectionId].classList.remove('hidden');
+                navLinks.forEach(link => {
+                    link.classList.toggle('active', link.dataset.section === sectionId);
+                });
+                if (sectionId === 'daily-shlokas') {
+                    renderDailyShlokas();
+                }
+            };
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const sectionId = e.target.dataset.section;
+                    switchSection(sectionId);
+                });
+            });
+
+            newVerseBtn.addEventListener('click', showVerseOfTheDay);
+
+            chapterListContainer.addEventListener('click', (e) => {
+                if (e.target.tagName === 'BUTTON') {
+                    populateVersesForChapter(e.target.dataset.chapter);
+                } else if (e.target.tagName === 'A') {
+                    e.preventDefault();
+                    const { chapter, verse } = e.target.dataset;
+                    const selectedVerse = gitaData.find(v => v.chapter == chapter && v.verse == verse);
+                    renderVerse(selectedVerse, verseDisplayContainer);
+                }
+            });
+
+            themeGridContainer.addEventListener('click', (e) => {
+                const themeCard = e.target.closest('[data-theme]');
+                if (themeCard) {
+                    showVersesForTheme(themeCard.dataset.theme);
+                }
+            });
+
+            searchInput.addEventListener('input', (e) => handleSearch(e.target.value));
+
+            searchResultsContainer.addEventListener('click', (e) => {
+                e.preventDefault();
+                const link = e.target.closest('a');
+                if (link) {
+                    const { chapter, verse } = link.dataset;
+                    const selectedVerse = gitaData.find(v => v.chapter == chapter && v.verse == verse);
+                    switchSection('explorer');
+                    renderVerse(selectedVerse, verseDisplayContainer);
+                    searchResultsContainer.classList.add('hidden');
+                    searchInput.value = '';
+                }
+            });
+            
+            document.addEventListener('click', (e) => {
+                if (!searchResultsContainer.contains(e.target) && e.target !== searchInput) {
+                    searchResultsContainer.classList.add('hidden');
+                }
+            });
+
+            showVerseOfTheDay();
+            populateChapterList();
+            populateThemes();
+        });
+    </script>
+</body>
+</html>
